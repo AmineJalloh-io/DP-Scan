@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+    <title>Open QR Scanner | Real-time & Image Scan</title>
+    <!-- html5-qrcode library for reliable QR decoding -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: system-ui, 'Segoe UI', 'Inter', 'Roboto', sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #f5f7fc 0%, #eef2f7 100%);
+            min-height: 100vh;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        /* main card */
+        .scanner-container {
+            max-width: 720px;
+            width: 100%;
+            margin: 20px auto;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(2px);
+            border-radius: 48px;
+            box-shadow: 0 20px 35px -12px rgba(0, 0, 0, 0.2), 0 1px 3px rgba(0, 0, 0, 0.05);
+            overflow: hidden;
+            padding: 24px 28px 36px;
+            transition: all 0.2s ease;
+            border: 1px solid rgba(255,255,255,0.6);
+        }
+
+        h1 {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #0B2B40, #1C6E8F);
+            background-clip: text;
+            -webkit-background-clip: text;
+            color: transparent;
+            letter-spacing: -0.3px;
+            display: inline-block;
+            margin-bottom: 0.25rem;
+        }
+
+        .sub {
+            color: #4a627a;
+            margin-bottom: 28px;
+            font-size: 0.95rem;
+            border-left: 3px solid #2c8fbb;
+            padding-left: 12px;
+            font-weight: 450;
+        }
+
+        /* video area */
+        .video-panel {
+            background: #1a2a32;
+            border-radius: 32px;
+            overflow: hidden;
+            box-shadow: inset 0 0 0 1px rgba(255,255,255,0.2), 0 12px 24px -12px rgba(0,0,0,0.4);
+            margin-bottom: 20px;
+            transition: 0.2s;
+        }
+        #reader {
+            width: 100%;
+            min-height: 300px;
+            background: #0f1a1f;
+        }
+        #reader video {
+            border-radius: 28px;
+            object-fit: cover;
+            width: 100%;
+        }
+
+        /* control row */
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin: 18px 0 20px;
+            align-items: center;
+        }
+        button {
+            background: #1f2f3c;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 60px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: white;
+            cursor: pointer;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+        button i {
+            font-style: normal;
+            font-weight: 700;
+            font-size: 1.1rem;
+        }
+        button.primary {
+            background: #1d6f8f;
+            box-shadow: 0 5px 12px rgba(29,111,143,0.25);
+        }
+        button.primary:hover {
+            background: #0f5a77;
+            transform: scale(0.97);
+        }
+        button.danger {
+            background: #4c5c6b;
+        }
+        button.danger:hover {
+            background: #2e3e4e;
+        }
+        button.clear-btn {
+            background: #5d3a3a;
+        }
+        button.copy-btn {
+            background: #2a6b47;
+        }
+        button:hover {
+            filter: brightness(0.92);
+            transform: translateY(-1px);
+        }
+        select {
+            background: white;
+            border: 1px solid #cbdae9;
+            padding: 10px 14px;
+            border-radius: 60px;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: #1c2c3a;
+            cursor: pointer;
+            outline: none;
+            flex: 1;
+            min-width: 150px;
+        }
+        .result-area {
+            background: #e9f0f5;
+            border-radius: 28px;
+            padding: 18px 20px;
+            margin: 16px 0;
+            border: 1px solid #cddfea;
+        }
+        .result-label {
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: #2c6b8f;
+            margin-bottom: 8px;
+            display: flex;
+            gap: 12px;
+            align-items: center;
+        }
+        .qr-value {
+            font-family: 'SF Mono', 'Fira Code', monospace;
+            font-size: 1rem;
+            background: #ffffffcc;
+            padding: 14px 16px;
+            border-radius: 24px;
+            word-break: break-all;
+            white-space: pre-wrap;
+            color: #0c2d3b;
+            font-weight: 500;
+            margin-top: 6px;
+            border: 1px solid #bfd7e4;
+        }
+        .action-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-top: 12px;
+            justify-content: flex-end;
+        }
+        .file-section {
+            background: #f4f9fe;
+            border-radius: 28px;
+            padding: 16px 20px;
+            margin-top: 10px;
+            border: 1px dashed #80b4ce;
+        }
+        .file-label {
+            display: inline-block;
+            background: #2c7da0;
+            padding: 8px 20px;
+            border-radius: 40px;
+            color: white;
+            font-weight: 500;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: 0.2s;
+        }
+        .file-label:hover {
+            background: #1d5e7c;
+        }
+        #file-input {
+            display: none;
+        }
+        .preview-img {
+            margin-top: 12px;
+            max-width: 100%;
+            border-radius: 20px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            max-height: 180px;
+            object-fit: contain;
+            background: #eef2f7;
+        }
+        .status-badge {
+            font-size: 0.75rem;
+            background: #d9e2ea;
+            display: inline-block;
+            padding: 4px 12px;
+            border-radius: 50px;
+            color: #2c5a72;
+        }
+        footer {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 24px;
+            color: #6f8da3;
+        }
+        @media (max-width: 550px) {
+            .scanner-container {
+                padding: 18px;
+            }
+            button, select {
+                font-size: 0.75rem;
+                padding: 8px 14px;
+            }
+            .qr-value {
+                font-size: 0.85rem;
+            }
+        }
+    </style>
+</head>
+<body>
+
+<div class="scanner-container">
+    <div style="display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap;">
+        <div>
+            <h1>📷 Open QR Scanner</h1>
+            <div class="sub">Scan any QR code · Live camera or image upload</div>
+        </div>
+        <span class="status-badge" id="camStatus">⏻ Ready</span>
+    </div>
+
+    <!-- camera preview container (html5-qrcode injects video) -->
+    <div class="video-panel">
+        <div id="reader" style="width:100%"></div>
+    </div>
+
+    <!-- camera controls & switcher -->
+    <div class="controls">
+        <button id="startScannerBtn" class="primary">▶ START CAMERA</button>
+        <button id="stopScannerBtn" class="danger">⏹ STOP</button>
+        <select id="cameraSelect" disabled style="background:#f8fafc;">
+            <option value="">📱 Select camera (auto)</option>
+        </select>
+    </div>
+
+    <!-- scanned result display -->
+    <div class="result-area">
+        <div class="result-label">
+            📟 SCANNED DATA
+            <span style="flex:1"></span>
+            <button id="clearResultBtn" class="clear-btn" style="padding:4px 12px; font-size:0.7rem;">🗑 Clear</button>
+        </div>
+        <div class="qr-value" id="qrResultDisplay">
+            <span style="opacity:0.6;">— no scan yet —</span>
+        </div>
+        <div class="action-group" id="resultActions" style="display: none;">
+            <button id="copyResultBtn" class="copy-btn">📋 Copy text</button>
+            <button id="openUrlBtn" class="primary" style="background:#3d7ca3;">🔗 Open URL</button>
+        </div>
+    </div>
+
+    <!-- file upload fallback (scan from image) -->
+    <div class="file-section">
+        <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+            <label class="file-label" for="file-input">📂 Upload QR Image</label>
+            <input type="file" id="file-input" accept="image/*" capture>
+            <span style="font-size:0.75rem; color:#3a6e8c;">JPG, PNG, WEBP</span>
+        </div>
+        <div id="filePreviewContainer" style="margin-top: 10px; text-align: center;"></div>
+        <div id="fileScanStatus" style="font-size:0.75rem; margin-top: 8px; color:#316879;"></div>
+    </div>
+    <footer>🔍 Works with any QR · Uses camera or uploaded image · Real-time decode</footer>
+</div>
+
+<script>
+    // ---------- DOM elements ----------
+    const readerDiv = document.getElementById("reader");
+    const startBtn = document.getElementById("startScannerBtn");
+    const stopBtn = document.getElementById("stopScannerBtn");
+    const cameraSelect = document.getElementById("cameraSelect");
+    const qrResultDisplay = document.getElementById("qrResultDisplay");
+    const clearResultBtn = document.getElementById("clearResultBtn");
+    const copyResultBtn = document.getElementById("copyResultBtn");
+    const openUrlBtn = document.getElementById("openUrlBtn");
+    const resultActions = document.getElementById("resultActions");
+    const camStatusSpan = document.getElementById("camStatus");
+    const fileInput = document.getElementById("file-input");
+    const filePreviewContainer = document.getElementById("filePreviewContainer");
+    const fileScanStatus = document.getElementById("fileScanStatus");
+
+    // global scanner instance & states
+    let html5QrCode = null;          // Html5Qrcode instance
+    let isScanning = false;
+    let currentCameraId = null;      // selected cameraId
+    let availableCameras = [];        // store { id, label }
+    let lastScannedText = "";         // avoid duplicate spam
+
+    // ---------- helper: update result UI ----------
+    function updateResultDisplay(text) {
+        if (!text || text.trim() === "") return;
+        qrResultDisplay.innerHTML = `<span style="word-break:break-all;">${escapeHtml(text)}</span>`;
+        // show action buttons
+        resultActions.style.display = "flex";
+        // store last result for actions
+        window.lastDecodedQR = text;
+        // enable open url if it's a valid URL
+        const isUrl = (text.startsWith("http://") || text.startsWith("https://") || text.startsWith("www."));
+        if (isUrl) {
+            openUrlBtn.style.display = "flex";
+        } else {
+            openUrlBtn.style.display = "flex";
+            // but we still keep it but change text? Actually we can keep 'Open URL' and if not valid, still try
+        }
+        // optional: add animation feedback
+    }
+
+    function escapeHtml(str) {
+        return str.replace(/[&<>]/g, function(m) {
+            if (m === '&') return '&amp;';
+            if (m === '<') return '&lt;';
+            if (m === '>') return '&gt;';
+            return m;
+        }).replace(/[\uD800-\uDBFF][\uDC00-\uDFFF]/g, function(c) {
+            return c;
+        });
+    }
+
+    // clear result display
+    function clearResult() {
+        qrResultDisplay.innerHTML = `<span style="opacity:0.6;">— no scan yet —</span>`;
+        resultActions.style.display = "none";
+        window.lastDecodedQR = null;
+        lastScannedText = "";
+    }
+
+    // copy to clipboard
+    async function copyResult() {
+        if (window.lastDecodedQR) {
+            try {
+                await navigator.clipboard.writeText(window.lastDecodedQR);
+                const originalText = copyResultBtn.innerText;
+                copyResultBtn.innerText = "✅ Copied!";
+                setTimeout(() => { copyResultBtn.innerText = originalText; }, 1200);
+            } catch(e) { alert("Could not copy"); }
+        } else {
+            alert("Nothing to copy");
+        }
+    }
+
+    function openUrl() {
+        if (window.lastDecodedQR) {
+            let url = window.lastDecodedQR.trim();
+            if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                if (url.startsWith("www.")) url = "https://" + url;
+                else url = "https://" + url;
+            }
+            window.open(url, "_blank");
+        } else {
+            alert("No URL data scanned");
+        }
+    }
+
+    // ---------- QR success callback (real-time) ----------
+    function onScanSuccess(decodedText, decodedResult) {
+        // avoid showing same code repeatedly while same qr stays in frame
+        if (decodedText === lastScannedText) return;
+        lastScannedText = decodedText;
+        updateResultDisplay(decodedText);
+        // also optional: gentle vibration if mobile (harmless)
+        if (navigator.vibrate) navigator.vibrate(100);
+        camStatusSpan.innerText = `✅ Scanned: ${decodedText.substring(0, 28)}${decodedText.length>28?'…':''}`;
+        setTimeout(() => {
+            if(isScanning) camStatusSpan.innerText = "📷 Live scanning";
+        }, 1800);
+    }
+
+    function onScanFailure(error) {
+        // silent failure, not needed to log every frame
+    }
+
+    // ---------- camera enumeration & dropdown population ----------
+    async function populateCameraDropdown() {
+        if (!html5QrCode) {
+            // create temporary instance to query cameras (no need scanning)
+            try {
+                const tempScanner = new Html5Qrcode("reader");
+                const cameras = await Html5Qrcode.getCameras();
+                availableCameras = cameras;
+                if (cameras.length > 0) {
+                    cameraSelect.disabled = false;
+                    cameraSelect.innerHTML = '<option value="">📷 Auto / Default</option>';
+                    cameras.forEach((cam, idx) => {
+                        const label = cam.label ? cam.label : `Camera ${idx+1}`;
+                        cameraSelect.innerHTML += `<option value="${cam.id}">${escapeHtml(label)}</option>`;
+                    });
+                } else {
+                    cameraSelect.disabled = true;
+                    cameraSelect.innerHTML = '<option value="">📷 No camera detected</option>';
+                }
+                await tempScanner.stop(); // just in case, but no scanning started
+                tempScanner.clear(); // release
+            } catch (err) {
+                console.warn("Cannot enumerate cameras:", err);
+                cameraSelect.disabled = true;
+                cameraSelect.innerHTML = '<option value="">⚠️ Camera access blocked/error</option>';
+            }
+        } else {
+            // if scanner exists but scanning or not, we can still getCameras
+            try {
+                const cameras = await Html5Qrcode.getCameras();
+                availableCameras = cameras;
+                if (cameras.length) {
+                    cameraSelect.disabled = false;
+                    cameraSelect.innerHTML = '<option value="">📷 Auto / Default</option>';
+                    cameras.forEach((cam, idx) => {
+                        const label = cam.label ? cam.label : `Camera ${idx+1}`;
+                        cameraSelect.innerHTML += `<option value="${cam.id}">${escapeHtml(label)}</option>`;
+                    });
+                } else {
+                    cameraSelect.disabled = true;
+                }
+            } catch(e) {
+                cameraSelect.disabled = true;
+            }
+        }
+    }
+
+    // start scanner with specific cameraId (null means default 'environment' preference)
+    async function startScanner(cameraId = null) {
+        if (isScanning) {
+            // already scanning: stop previous before restart
+            await stopScannerInternal();
+        }
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("reader", { verbose: false });
+        }
+        const config = {
+            fps: 20,
+            qrbox: { width: 250, height: 250 },
+            aspectRatio: 1.0,
+        };
+        // use back camera default if not specified
+        let cameraConstraints = { facingMode: "environment" };
+        if (cameraId && cameraId !== "") {
+            cameraConstraints = { deviceId: { exact: cameraId } };
+        }
+        try {
+            camStatusSpan.innerText = "⏳ Requesting camera...";
+            await html5QrCode.start(
+                cameraId ? { deviceId: { exact: cameraId } } : { facingMode: "environment" },
+                config,
+                onScanSuccess,
+                onScanFailure
+            );
+            isScanning = true;
+            currentCameraId = cameraId || "default_env";
+            camStatusSpan.innerText = "📷 Camera active · scanning QR";
+            // after start, populate camera list for user if not populated
+            await populateCameraDropdown();
+            // set dropdown selection to match current camera id (if id known)
+            if (cameraId && cameraSelect.querySelector(`option[value="${cameraId}"]`)) {
+                cameraSelect.value = cameraId;
+            } else if (!cameraId && cameraSelect.options.length) {
+                cameraSelect.value = "";
+            }
+        } catch (err) {
+            console.error("Camera start error:", err);
+            camStatusSpan.innerText = "❌ Camera error: " + (err.message || "permission denied");
+            alert("Could not start camera. Please check permissions and ensure camera is available.\n\nYou can still scan via Image Upload.");
+            isScanning = false;
+        }
+    }
+
+    // internal stop logic
+    async function stopScannerInternal() {
+        if (html5QrCode && isScanning) {
+            try {
+                await html5QrCode.stop();
+                isScanning = false;
+                camStatusSpan.innerText = "⏸ Scanner stopped";
+            } catch(e) {
+                console.warn("Stop error", e);
+            }
+        } else {
+            isScanning = false;
+        }
+    }
+
+    async function stopScannerAndClear() {
+        await stopScannerInternal();
+        if (html5QrCode) {
+            html5QrCode.clear();
+            html5QrCode = null;
+        }
+        isScanning = false;
+        camStatusSpan.innerText = "⏸ Idle";
+    }
+
+    // switch camera
+    async function switchCamera(cameraId) {
+        if (!cameraId) {
+            // start default back camera
+            await startScanner(null);
+        } else {
+            await startScanner(cameraId);
+        }
+    }
+
+    // ---------- file upload scanning (with html5-qrcode) ----------
+    async function scanImageFromFile(file) {
+        if (!file) return;
+        // show preview first
+        const objectUrl = URL.createObjectURL(file);
+        const imgPreview = document.createElement("img");
+        imgPreview.src = objectUrl;
+        imgPreview.style.maxWidth = "100%";
+        imgPreview.style.maxHeight = "160px";
+        imgPreview.style.borderRadius = "20px";
+        imgPreview.style.boxShadow = "0 2px 8px rgba(0,0,0,0.1)";
+        imgPreview.style.marginTop = "8px";
+        filePreviewContainer.innerHTML = "";
+        filePreviewContainer.appendChild(imgPreview);
+        fileScanStatus.innerText = "🔍 Decoding QR from image...";
+        
+        // create temporary scanner instance to parse file
+        const tempScanner = new Html5Qrcode("dummy-file-scanner", { verbose: false });
+        // We'll attach a hidden div for rendering? Actually scanFile needs container for image preview.
+        // Better: Create temp container, but we already show preview so we can reuse? We'll use a tiny temporary hidden div or just scanFile by using scanFile
+        // Use temp scanner's scanFile method which requires element id to render image while scanning.
+        // We'll create a hidden div with id 'tempFileScanContainer' on the fly to avoid UI mess.
+        let hiddenContainer = document.getElementById("tempFileContainer");
+        if (!hiddenContainer) {
+            hiddenContainer = document.createElement("div");
+            hiddenContainer.id = "tempFileContainer";
+            hiddenContainer.style.position = "absolute";
+            hiddenContainer.style.left = "-9999px";
+            hiddenContainer.style.top = "-9999px";
+            document.body.appendChild(hiddenContainer);
+        } else {
+            hiddenContainer.innerHTML = "";
+        }
+        try {
+            const decodedText = await tempScanner.scanFile(file, /* showImage= */ true, /* container */ hiddenContainer);
+            if (decodedText) {
+                updateResultDisplay(decodedText);
+                fileScanStatus.innerText = "✅ QR decoded successfully!";
+                lastScannedText = decodedText;
+                if (navigator.vibrate) navigator.vibrate(50);
+            } else {
+                fileScanStatus.innerText = "⚠️ No QR found in image";
+            }
+        } catch (error) {
+            console.error("file scan error", error);
+            fileScanStatus.innerText = "❌ Could not read QR: invalid or no code detected";
+        } finally {
+            // cleanup temporary container and release scanner
+            tempScanner.clear();
+            // revoke object URL after processing
+            URL.revokeObjectURL(objectUrl);
+            setTimeout(() => {
+                if(fileScanStatus.innerText.includes("decoded")) {
+                    setTimeout(() => fileScanStatus.innerText = "", 2000);
+                } else {
+                    setTimeout(() => fileScanStatus.innerText = "", 2500);
+                }
+            }, 2500);
+        }
+    }
+
+    // event: file input change
+    fileInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (file) {
+            scanImageFromFile(file);
+        } else {
+            filePreviewContainer.innerHTML = "";
+            fileScanStatus.innerText = "";
+        }
+    });
+
+    // ---------- event listeners buttons ----------
+    startBtn.addEventListener("click", async () => {
+        // if already scanning, stop and start fresh to avoid conflicts
+        if (isScanning) {
+            await stopScannerInternal();
+        }
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("reader", { verbose: false });
+        }
+        // start with default back camera or last selected?
+        const selectedCam = cameraSelect.value;
+        if (selectedCam && selectedCam !== "") {
+            await startScanner(selectedCam);
+        } else {
+            await startScanner(null);
+        }
+    });
+
+    stopBtn.addEventListener("click", async () => {
+        await stopScannerAndClear();
+        // also clear camera preview visually
+        if (readerDiv) {
+            readerDiv.innerHTML = "";
+        }
+        // reset last scan flag but keep result displayed optionally
+        lastScannedText = "";
+        camStatusSpan.innerText = "⏸ Stopped";
+    });
+
+    cameraSelect.addEventListener("change", async (e) => {
+        const camId = e.target.value;
+        if (!camId) {
+            if (isScanning) await startScanner(null);
+            else alert("Select camera and press Start");
+        } else {
+            if (isScanning) {
+                await startScanner(camId);
+            } else {
+                // if not scanning, just store but not start
+                currentCameraId = camId;
+                camStatusSpan.innerText = `📷 Camera selected, press START`;
+            }
+        }
+    });
+
+    clearResultBtn.addEventListener("click", clearResult);
+    copyResultBtn.addEventListener("click", copyResult);
+    openUrlBtn.addEventListener("click", openUrl);
+
+    // cleanup on page unload
+    window.addEventListener("beforeunload", async () => {
+        if (html5QrCode && isScanning) {
+            try { await html5QrCode.stop(); html5QrCode.clear(); } catch(e) {}
+        }
+    });
+
+    // init: populate camera list without starting scanner (ask permission only if needed to show list? but we wait user click start)
+    // Populate camera dropdown only with existing device list but without camera permission? we need to call getCameras after user gesture.
+    // We show friendly message but we can pre-populate after manual start.
+    // So just set initial disabled state.
+    cameraSelect.disabled = true;
+    camStatusSpan.innerText = "⚡ Press START & allow camera";
+    // Ensure the display of result actions initially hidden
+    resultActions.style.display = "none";
+    // Optionally warmup: dummy check for mediaDevices
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        camStatusSpan.innerText = "⚠️ Camera not supported in this browser";
+        startBtn.disabled = true;
+        startBtn.style.opacity = "0.5";
+        alert("Your browser does not support camera access. You can still scan QR codes using the image upload feature.");
+    } else {
+        startBtn.disabled = false;
+    }
+</script>
+</body>
+</html>
